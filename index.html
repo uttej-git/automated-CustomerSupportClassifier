@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Automated Customer Support Ticket Classification System</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Subtle custom scrollbar for tables */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen transition-colors duration-200">
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 backdrop-blur bg-white/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          Automated Customer Support Ticket Classification System
+        </h1>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          NLP Preprocessing &bull; Probabilistic Classification &bull; Confidence &amp; Severity Routing
+        </p>
+      </div>
+      <button id="themeToggle" type="button"
+        class="text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+        Toggle Theme
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- KPI Summary Row -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Tickets</p>
+        <p id="kpiTotal" class="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">0</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Ingested in session</p>
+      </div>
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Auto-Routed</p>
+        <p id="kpiAuto" class="mt-1 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">0</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Specialist queues</p>
+      </div>
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Escalated</p>
+        <p id="kpiEscalated" class="mt-1 text-2xl font-extrabold text-amber-600 dark:text-amber-400">0</p>
+        <p id="kpiThresholdLabel" class="text-[11px] text-slate-500 mt-0.5">Active gate threshold: 35%</p>
+      </div>
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Avg Confidence</p>
+        <p id="kpiAvgConf" class="mt-1 text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">0.0%</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Category probability</p>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Left: Live Ticket Submission & Bulk Ingestion Panel -->
+      <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Ticket Ingestion &amp; Batch Engine</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Start from zero—submit one ticket, paste hundreds of lines, or upload CSV/TSV/JSON/JSONL batches (100–10,000+ tickets).
+            </p>
+          </div>
+          <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            Chunked
+          </span>
+        </div>
+
+        <!-- Ingestion Mode Tabs -->
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-medium">
+          <button type="button" data-mode="single" class="ingest-tab py-1.5 px-2 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition">
+            Single Ticket
+          </button>
+          <button type="button" data-mode="bulk" class="ingest-tab py-1.5 px-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+            Bulk Paste
+          </button>
+          <button type="button" data-mode="file" class="ingest-tab py-1.5 px-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+            File Upload
+          </button>
+        </div>
+
+        <!-- Mode 1: Single Ticket Entry -->
+        <div id="modeSingle" class="space-y-3">
+          <div>
+            <label for="ticketInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              Customer Support Message
+            </label>
+            <textarea id="ticketInput" rows="4"
+              placeholder="Describe a single customer support issue..."
+              class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"></textarea>
+          </div>
+          <button id="classifyBtn" type="button"
+            class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            Classify &amp; Route Ticket
+          </button>
+        </div>
+
+        <!-- Mode 2: Bulk Paste (One Ticket Per Line) -->
+        <div id="modeBulk" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <label for="bulkInput" class="text-xs font-medium text-slate-700 dark:text-slate-300">
+              Bulk Tickets (one per line)
+            </label>
+            <span id="bulkLineCount" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              0 lines
+            </span>
+          </div>
+          <textarea id="bulkInput" rows="6"
+            placeholder="Paste 100 to 10,000+ tickets, one per line..."
+            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-xs font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"></textarea>
+          <div class="flex items-center gap-2">
+            <button id="classifyBulkBtn" type="button"
+              class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-md shadow-indigo-600/20 transition">
+              Classify Bulk Tickets
+            </button>
+            <button id="clearBulkBtn" type="button"
+              class="py-2.5 px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 transition">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode 3: File Upload (CSV / TSV / JSON / JSONL) -->
+        <div id="modeFile" class="hidden space-y-3">
+          <div id="dropZone" tabindex="0" role="button" aria-label="Upload CSV, TSV, JSON, or JSONL file"
+            class="rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 bg-slate-50 dark:bg-slate-950 p-5 text-center cursor-pointer transition">
+            <input id="fileInput" type="file" accept=".csv,.tsv,.json,.jsonl,.txt,text/csv,text/tab-separated-values,application/json" class="hidden" />
+            <svg class="w-7 h-7 mx-auto text-slate-400 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              Drag &amp; drop CSV, TSV, JSON, or JSONL here
+            </p>
+            <p class="text-[11px] text-slate-400 mt-1">
+              Or click to browse &bull; Auto-detects text, priority &amp; category columns
+            </p>
+          </div>
+
+          <!-- Column Mapping Controls (shown once tabular headers are parsed) -->
+          <div id="columnMapper" class="hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 space-y-2.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span id="parsedFileMeta" class="font-semibold text-slate-700 dark:text-slate-200 truncate">0 rows parsed</span>
+              <button id="processFileBtn" type="button"
+                class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">
+                Run Batch
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label for="colTextSelect" class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Text Field</label>
+                <select id="colTextSelect" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs"></select>
+              </div>
+              <div>
+                <label for="colPrioritySelect" class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Priority (Opt.)</label>
+                <select id="colPrioritySelect" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs"></select>
+              </div>
+              <div>
+                <label for="colCategorySelect" class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Category (Opt.)</label>
+                <select id="colCategorySelect" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs"></select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chunked Batch Progress Bar -->
+        <div id="batchProgressWrap" class="hidden rounded-xl border border-indigo-200 dark:border-indigo-900/70 bg-indigo-50/70 dark:bg-indigo-950/30 p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-medium text-indigo-900 dark:text-indigo-200">
+            <span id="batchProgressLabel">Classifying batch...</span>
+            <span id="batchProgressPct" class="font-mono">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-indigo-100 dark:bg-indigo-950 overflow-hidden">
+            <div id="batchProgressBar" class="h-full bg-indigo-600 transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Adjustable Confidence Threshold Slider -->
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="thresholdSlider" class="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              Confidence Escalation Threshold
+            </label>
+            <span id="thresholdValue" class="text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+              0.35 (35%)
+            </span>
+          </div>
+          <input id="thresholdSlider" type="range" min="0.10" max="0.85" step="0.05" value="0.35"
+            class="w-full accent-indigo-600 cursor-pointer" />
+          <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            Tickets with confidence below threshold <strong>OR</strong> <span class="text-rose-600 dark:text-rose-400 font-semibold">critical</span> priority escalate to <code class="px-1 rounded bg-slate-200/70 dark:bg-slate-800">human_triage_queue</code>.
+          </p>
+        </div>
+      </div>
+
+      <!-- Right: Live Pipeline Execution Output -->
+      <div id="pipelineTracePanel" class="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Live Classification Pipeline Trace</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Real-time view matching syllabus mappings: Preprocessing &rarr; ML Probability &rarr; Decision Gate
+            </p>
+          </div>
+          <span id="traceTicketId" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            Ready
+          </span>
+        </div>
+        <p id="traceRawText" class="hidden text-xs italic text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2"></p>
+
+        <!-- Step A: NLP Preprocessing Steps (Mirroring NLTK Program 06) -->
+        <div class="space-y-2">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Step A &bull; NLP Preprocessing (Tokenize &rarr; Stop-word Removal &rarr; Stemming)
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3">
+              <p class="font-semibold text-slate-500 dark:text-slate-400 mb-1.5">1. Tokens</p>
+              <div id="traceTokens" class="flex flex-wrap gap-1 min-h-[24px] text-slate-700 dark:text-slate-300"></div>
+            </div>
+            <div class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3">
+              <p class="font-semibold text-slate-500 dark:text-slate-400 mb-1.5">2. Stop-words Removed</p>
+              <div id="traceFiltered" class="flex flex-wrap gap-1 min-h-[24px] text-slate-700 dark:text-slate-300"></div>
+            </div>
+            <div class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3">
+              <p class="font-semibold text-slate-500 dark:text-slate-400 mb-1.5">3. Stemmed Features</p>
+              <div id="traceStems" class="flex flex-wrap gap-1 min-h-[24px] text-indigo-700 dark:text-indigo-300"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step B: Probability Distribution Bar Chart -->
+        <div class="space-y-2">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Step B &bull; Predicted Category Probability Distribution (5 Classes)
+          </p>
+          <div id="probBars" class="space-y-2">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </div>
+
+        <!-- Step C & D: Priority & Decision Gate Result -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3.5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Predicted Category</p>
+            <p id="traceCategory" class="mt-1 text-sm font-bold text-slate-900 dark:text-white">-</p>
+            <p id="traceConfText" class="text-[11px] text-slate-500 mt-0.5">Confidence: -</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3.5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Step C &bull; Priority</p>
+            <div class="mt-1" id="tracePriorityBadge">-</div>
+            <p class="text-[11px] text-slate-500 mt-1">Severity &amp; keyword weighted</p>
+          </div>
+          <div id="traceDecisionBox" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3.5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Step D &bull; Decision Gate</p>
+            <p id="traceStatus" class="mt-1 text-sm font-bold">-</p>
+            <p id="traceQueue" class="text-[11px] font-mono mt-0.5 text-slate-600 dark:text-slate-300">-</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom: Interactive Filterable Ticket Queue Table -->
+    <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">Processed Ticket Triage Queue</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Filter tickets by routing decision or category, reset to sample data, or export CSV.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="statusFilter" aria-label="Filter by status"
+            class="text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">All Statuses</option>
+            <option value="Auto-Routed">Auto-Routed Only</option>
+            <option value="Escalated">Escalated Only</option>
+          </select>
+
+          <select id="categoryFilter" aria-label="Filter by category"
+            class="text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">All Categories</option>
+            <option value="billing">billing</option>
+            <option value="account_access">account_access</option>
+            <option value="technical_bug">technical_bug</option>
+            <option value="order_issue">order_issue</option>
+            <option value="general">general</option>
+          </select>
+
+          <button id="exportCsvBtn" type="button"
+            class="text-xs font-medium px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+            Export CSV
+          </button>
+
+          <button id="clearAllBtn" type="button"
+            class="text-xs font-medium px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 transition">
+            Clear All
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-50 dark:bg-slate-950/70 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <th class="py-3 px-4 font-semibold whitespace-nowrap">ID</th>
+              <th class="py-3 px-4 font-semibold min-w-[220px]">Raw Ticket Text</th>
+              <th class="py-3 px-4 font-semibold min-w-[160px]">Processed Tokens</th>
+              <th class="py-3 px-4 font-semibold whitespace-nowrap">Category</th>
+              <th class="py-3 px-4 font-semibold whitespace-nowrap">Confidence</th>
+              <th class="py-3 px-4 font-semibold whitespace-nowrap">Priority</th>
+              <th class="py-3 px-4 font-semibold whitespace-nowrap">Status</th>
+              <th class="py-3 px-4 font-semibold whitespace-nowrap">Assigned Queue</th>
+            </tr>
+          </thead>
+          <tbody id="ticketTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="py-10 text-center text-sm text-slate-400">
+        Queue is empty. Submit a ticket, paste bulk lines, or upload a CSV/TSV/JSON/JSONL batch to begin.
+      </div>
+
+      <!-- Pagination Controls -->
+      <div id="paginationBar" class="hidden px-4 sm:px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
+        <span id="paginationInfo">Showing 0–0 of 0</span>
+        <div class="flex items-center gap-2">
+          <select id="pageSizeSelect" aria-label="Rows per page"
+            class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs">
+            <option value="25">25 / page</option>
+            <option value="50" selected>50 / page</option>
+            <option value="100">100 / page</option>
+            <option value="250">250 / page</option>
+          </select>
+          <button id="prevPageBtn" type="button" class="px-3 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40">
+            Prev
+          </button>
+          <span id="pageIndicator" class="font-mono font-semibold">1 / 1</span>
+          <button id="nextPageBtn" type="button" class="px-3 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40">
+            Next
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-2.5 text-xs font-semibold shadow-lg">
+    <span id="toastMessage"></span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CLIENT-SIDE NLP & ML ENGINE
+    //    Tokenization -> Stop-word Removal -> Stemming -> Multinomial Scoring
+    // =========================================================================
+    const CATEGORIES = ["billing", "account_access", "technical_bug", "order_issue", "general"];
+
+    const QUEUE_MAP = {
+      billing: "billing_ops",
+      account_access: "iam_support",
+      technical_bug: "engineering_triage",
+      order_issue: "fulfillment_ops",
+      general: "general_support"
+    };
+
+    const STOP_WORDS = new Set([
+      "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have",
+      "i", "in", "is", "it", "my", "of", "on", "or", "our", "the", "to", "was", "we",
+      "with", "you", "your", "after", "before", "did", "do", "does", "not", "this", "that"
+    ]);
+
+    const CATEGORY_KEYWORDS = {
+      billing: ["bill", "charg", "invoice", "refund", "payment", "card", "subscrib", "gst", "price", "renew", "doubl"],
+      account_access: ["login", "log", "password", "reset", "mfa", "2fa", "auth", "token", "lock", "signin", "sign", "email", "profil", "account"],
+      technical_bug: ["crash", "error", "500", "502", "timeout", "api", "bug", "glitch", "webhook", "export", "csv", "load", "browser", "gateway"],
+      order_issue: ["order", "ship", "deliver", "packag", "box", "damag", "wrong", "item", "dispatch", "track", "fulfil", "status"],
+      general: ["dark", "mode", "hour", "support", "discount", "annual", "plan", "pdf", "histori", "question", "info", "workspace"]
+    };
+
+    function simpleStem(word) {
+      return word
+        .replace(/(ing|ed|ly|ies|es|s)$/i, (match, suffix, offset) => (offset >= 3 ? "" : match));
+    }
+
+    function preprocessText(rawText) {
+      const tokens = (String(rawText || "").toLowerCase().match(/[a-z0-9]+/g) || []);
+      const filtered = tokens.filter(t => !STOP_WORDS.has(t));
+      const stems = filtered.map(simpleStem);
+      return { tokens, filtered, stems };
+    }
+
+    function predictCategoryProbabilities(stems) {
+      const scores = {};
+      for (const cat of CATEGORIES) {
+        let score = 0.2;
+        const kwList = CATEGORY_KEYWORDS[cat] || [];
+        for (const stem of stems) {
+          if (kwList.some(kw => stem.includes(kw) || kw.includes(stem))) {
+            score += 1.4;
+          }
+        }
+        scores[cat] = score;
+      }
+
+      const total = Object.values(scores).reduce((sum, v) => sum + v, 0) || 1;
+      const probs = {};
+      let predictedCategory = CATEGORIES[0];
+      let confidence = 0;
+
+      for (const cat of CATEGORIES) {
+        const p = scores[cat] / total;
+        probs[cat] = p;
+        if (p > confidence) {
+          confidence = p;
+          predictedCategory = cat;
+        }
+      }
+
+      return { probs, predictedCategory, confidence };
+    }
+
+    function predictPriority(rawText, category) {
+      const lower = String(rawText || "").toLowerCase();
+      if (/(500|502|503|outage|down|crash|critical|data loss|breach|security|timeout|locked out)/i.test(lower)) {
+        return "critical";
+      }
+      if (/(double charg|charged twice|refund|mfa|2fa|password|damag|wrong item|urgent|delay)/i.test(lower)) {
+        return "high";
+      }
+      if (category === "general") {
+        return "low";
+      }
+      return "medium";
+    }
+
+    // Evaluate full pipeline for a ticket (supports optional imported priority/category hints)
+    function runClassificationPipeline(id, rawText, threshold, hints = {}) {
+      const { tokens, filtered, stems } = preprocessText(rawText);
+      const { probs, predictedCategory, confidence } = predictCategoryProbabilities(stems);
+
+      const normalizedHintCat = hints.category ? String(hints.category).trim().toLowerCase() : "";
+      const category = CATEGORIES.includes(normalizedHintCat) ? normalizedHintCat : predictedCategory;
+
+      const normalizedHintPri = hints.priority ? String(hints.priority).trim().toLowerCase() : "";
+      const validPriorities = ["critical", "high", "medium", "low"];
+      const priority = validPriorities.includes(normalizedHintPri)
+        ? normalizedHintPri
+        : predictPriority(rawText, category);
+
+      const escalate = (confidence < threshold) || (priority === "critical");
+      const status = escalate ? "Escalated" : "Auto-Routed";
+      const assignedQueue = escalate ? "human_triage_queue" : QUEUE_MAP[category];
+
+      return {
+        id,
+        rawText,
+        tokens,
+        filtered,
+        stems,
+        probs,
+        category,
+        confidence,
+        priority,
+        status,
+        assignedQueue
+      };
+    }
+
+    // =========================================================================
+    // 2. FILE PARSERS (CSV / TSV / JSON / JSONL) & CHUNKED BATCH PROCESSOR
+    // =========================================================================
+
+    function parseDelimitedText(text, delimiter) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === delimiter) {
+          row.push(field.trim());
+          field = "";
+        } else if (ch === "\n" || ch === "\r") {
+          if (ch === "\r" && next === "\n") i++;
+          row.push(field.trim());
+          if (row.some(cell => cell.length > 0)) rows.push(row);
+          row = [];
+          field = "";
+        } else {
+          field += ch;
+        }
+      }
+      if (field.length || row.length) {
+        row.push(field.trim());
+        if (row.some(cell => cell.length > 0)) rows.push(row);
+      }
+
+      if (!rows.length) return { columns: [], records: [] };
+      const headers = rows[0].map((h, idx) => h || `column_${idx + 1}`);
+      const records = rows.slice(1).map(cells => {
+        const obj = {};
+        headers.forEach((h, idx) => { obj[h] = cells[idx] ?? ""; });
+        return obj;
+      });
+      return { columns: headers, records };
+    }
+
+    function parseUploadedFileContent(fileName, content) {
+      const lower = fileName.toLowerCase();
+      const trimmed = content.trim();
+      if (!trimmed) return { columns: [], records: [] };
+
+      if (lower.endsWith(".jsonl") || (!lower.endsWith(".json") && !lower.endsWith(".csv") && !lower.endsWith(".tsv") && trimmed.startsWith("{") && trimmed.includes("\n{"))) {
+        const records = [];
+        for (const line of trimmed.split(/\r?\n/)) {
+          const s = line.trim();
+          if (!s) continue;
+          const parsed = JSON.parse(s);
+          records.push(typeof parsed === "string" ? { ticket_text: parsed } : parsed);
+        }
+        const columns = Array.from(new Set(records.flatMap(r => Object.keys(r || {}))));
+        return { columns, records };
+      }
+
+      if (lower.endsWith(".json") || trimmed.startsWith("[") || trimmed.startsWith("{")) {
+        const parsed = JSON.parse(trimmed);
+        const arr = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed.tickets)
+            ? parsed.tickets
+            : Array.isArray(parsed.data)
+              ? parsed.data
+              : [parsed];
+        const records = arr.map(item => (typeof item === "string" ? { ticket_text: item } : item));
+        const columns = Array.from(new Set(records.flatMap(r => Object.keys(r || {}))));
+        return { columns, records };
+      }
+
+      const delimiter = lower.endsWith(".tsv") ? "\t" : ",";
+      return parseDelimitedText(content, delimiter);
+    }
+
+    function detectColumn(columns, candidates) {
+      const lowerCols = columns.map(c => c.toLowerCase());
+      for (const cand of candidates) {
+        const idx = lowerCols.findIndex(c => c === cand || c.includes(cand));
+        if (idx !== -1) return columns[idx];
+      }
+      return columns[0] || "";
+    }
+
+    let pendingFileRecords = [];
+    let isBatchRunning = false;
+
+    async function classifyBatchInChunks(items, sourceLabel = "batch") {
+      if (isBatchRunning || !items.length) return;
+      isBatchRunning = true;
+
+      const wrap = document.getElementById("batchProgressWrap");
+      const labelEl = document.getElementById("batchProgressLabel");
+      const pctEl = document.getElementById("batchProgressPct");
+      const barEl = document.getElementById("batchProgressBar");
+
+      wrap.classList.remove("hidden");
+      const chunkSize = 250;
+      const total = items.length;
+      const classified = new Array(total);
+
+      for (let start = 0; start < total; start += chunkSize) {
+        const end = Math.min(start + chunkSize, total);
+        for (let i = start; i < end; i++) {
+          const item = items[i];
+          const text = typeof item === "string" ? item : item.text;
+          const hints = typeof item === "string" ? {} : item;
+          classified[i] = runClassificationPipeline(`TCK-${ticketCounter++}`, text, threshold, hints);
+        }
+
+        const pct = Math.round((end / total) * 100);
+        labelEl.textContent = `Classifying ${sourceLabel}: ${end.toLocaleString()} / ${total.toLocaleString()}`;
+        pctEl.textContent = `${pct}%`;
+        barEl.style.width = `${pct}%`;
+
+        // Yield to UI thread so large batches (500-10,000+) stay responsive
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+
+      tickets = classified.concat(tickets);
+      if (!activeTraceTicket && tickets.length) {
+        activeTraceTicket = tickets[0];
+      }
+      currentPage = 1;
+      renderAll();
+      showToast(`Classified ${total.toLocaleString()} tickets.`);
+
+      setTimeout(() => {
+        wrap.classList.add("hidden");
+        barEl.style.width = "0%";
+      }, 900);
+
+      isBatchRunning = false;
+    }
+
+    // =========================================================================
+    // 3. APPLICATION STATE (ZERO DEFAULT / PRE-LOADED TICKETS)
+    // =========================================================================
+
+    let threshold = 0.35;
+    let ticketCounter = 1001;
+    let tickets = [];
+    let activeTraceTicket = null;
+    let currentPage = 1;
+    let pageSize = 50;
+
+    // Re-evaluate all existing tickets when threshold slider changes
+    function reapplyThreshold() {
+      tickets = tickets.map(t => {
+        const escalate = (t.confidence < threshold) || (t.priority === "critical");
+        return {
+          ...t,
+          status: escalate ? "Escalated" : "Auto-Routed",
+          assignedQueue: escalate ? "human_triage_queue" : QUEUE_MAP[t.category]
+        };
+      });
+      if (activeTraceTicket) {
+        const updated = tickets.find(t => t.id === activeTraceTicket.id);
+        if (updated) activeTraceTicket = updated;
+      }
+      renderAll();
+    }
+
+    // =========================================================================
+    // 4. UI RENDERING HELPERS
+    // =========================================================================
+
+    function getPriorityBadge(priority) {
+      const styles = {
+        critical: "bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300 border-rose-200 dark:border-rose-800",
+        high: "bg-orange-100 text-orange-800 dark:bg-orange-950/70 dark:text-orange-300 border-orange-200 dark:border-orange-800",
+        medium: "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+        low: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+      };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border ${styles[priority]}">${priority}</span>`;
+    }
+
+    function getStatusBadge(status) {
+      if (status === "Escalated") {
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Escalated
+        </span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Auto-Routed
+      </span>`;
+    }
+
+    function renderChips(containerId, items, colorClass) {
+      const el = document.getElementById(containerId);
+      if (!items.length) {
+        el.innerHTML = `<span class="text-slate-400 italic">none</span>`;
+        return;
+      }
+      el.innerHTML = items.map(item =>
+        `<span class="px-1.5 py-0.5 rounded-md font-mono text-[11px] ${colorClass}">${escapeHtml(item)}</span>`
+      ).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderKPIs() {
+      const total = tickets.length;
+      const auto = tickets.filter(t => t.status === "Auto-Routed").length;
+      const escalated = total - auto;
+      const avgConf = total ? (tickets.reduce((acc, t) => acc + t.confidence, 0) / total) * 100 : 0;
+
+      document.getElementById("kpiTotal").textContent = total;
+      document.getElementById("kpiAuto").textContent = auto;
+      document.getElementById("kpiEscalated").textContent = escalated;
+      document.getElementById("kpiAvgConf").textContent = `${avgConf.toFixed(1)}%`;
+      document.getElementById("kpiThresholdLabel").textContent = `Active gate threshold: ${Math.round(threshold * 100)}%`;
+    }
+
+    function renderTrace() {
+      const t = activeTraceTicket;
+      const rawEl = document.getElementById("traceRawText");
+      if (!t) {
+        document.getElementById("traceTicketId").textContent = "No ticket selected";
+        if (rawEl) {
+          rawEl.textContent = "";
+          rawEl.classList.add("hidden");
+        }
+        renderChips("traceTokens", [], "");
+        renderChips("traceFiltered", [], "");
+        renderChips("traceStems", [], "");
+        document.getElementById("probBars").innerHTML = CATEGORIES.map(cat => `
+          <div class="space-y-1 opacity-50">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono text-slate-500">${cat}</span>
+              <span class="text-slate-400">0.0%</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800"></div>
+          </div>`).join("");
+        document.getElementById("traceCategory").textContent = "-";
+        document.getElementById("traceConfText").textContent = "Confidence: -";
+        document.getElementById("tracePriorityBadge").innerHTML = `<span class="text-xs text-slate-400">-</span>`;
+        document.getElementById("traceDecisionBox").className = "rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3.5";
+        document.getElementById("traceStatus").textContent = "-";
+        document.getElementById("traceQueue").textContent = "Queue: -";
+        return;
+      }
+
+      document.getElementById("traceTicketId").textContent = t.id;
+      if (rawEl) {
+        rawEl.textContent = `“${t.rawText}”`;
+        rawEl.classList.remove("hidden");
+      }
+      renderChips("traceTokens", t.tokens, "bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300");
+      renderChips("traceFiltered", t.filtered, "bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300");
+      renderChips("traceStems", t.stems, "bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300");
+
+      // Probability bars
+      const barsEl = document.getElementById("probBars");
+      barsEl.innerHTML = CATEGORIES
+        .slice()
+        .sort((a, b) => t.probs[b] - t.probs[a])
+        .map(cat => {
+          const pct = (t.probs[cat] * 100).toFixed(1);
+          const isTop = cat === t.category;
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-mono ${isTop ? 'font-bold text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}">${cat}</span>
+                <span class="font-semibold ${isTop ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500'}">${pct}%</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative">
+                <div class="h-full rounded-full transition-all duration-300 ${isTop ? 'bg-indigo-600 dark:bg-indigo-500' : 'bg-slate-300 dark:bg-slate-600'}" style="width: ${pct}%"></div>
+              </div>
+            </div>`;
+        }).join("");
+
+      document.getElementById("traceCategory").textContent = t.category;
+      document.getElementById("traceConfText").textContent = `Confidence: ${(t.confidence * 100).toFixed(1)}%`;
+      document.getElementById("tracePriorityBadge").innerHTML = getPriorityBadge(t.priority);
+
+      const decisionBox = document.getElementById("traceDecisionBox");
+      const statusEl = document.getElementById("traceStatus");
+      const queueEl = document.getElementById("traceQueue");
+
+      if (t.status === "Escalated") {
+        decisionBox.className = "rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3.5";
+        statusEl.textContent = "Escalate to Human";
+        statusEl.className = "mt-1 text-sm font-bold text-amber-700 dark:text-amber-300";
+      } else {
+        decisionBox.className = "rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 p-3.5";
+        statusEl.textContent = "Auto-Routed";
+        statusEl.className = "mt-1 text-sm font-bold text-emerald-700 dark:text-emerald-300";
+      }
+      queueEl.textContent = `Queue: ${t.assignedQueue}`;
+    }
+
+    function renderTable() {
+      const statusVal = document.getElementById("statusFilter").value;
+      const catVal = document.getElementById("categoryFilter").value;
+
+      const filtered = tickets.filter(t => {
+        const matchStatus = statusVal === "all" || t.status === statusVal;
+        const matchCat = catVal === "all" || t.category === catVal;
+        return matchStatus && matchCat;
+      });
+
+      const tbody = document.getElementById("ticketTableBody");
+      const emptyState = document.getElementById("emptyState");
+      const paginationBar = document.getElementById("paginationBar");
+
+      if (!filtered.length) {
+        tbody.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        emptyState.textContent = tickets.length
+          ? "No tickets match the selected filters."
+          : "Queue is empty. Submit a ticket, paste bulk lines, or upload a CSV/TSV/JSON/JSONL batch to begin.";
+        paginationBar.classList.add("hidden");
+        return;
+      }
+      emptyState.classList.add("hidden");
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+      const startIdx = (currentPage - 1) * pageSize;
+      const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+
+      tbody.innerHTML = pageItems.map(t => `
+        <tr data-id="${escapeHtml(t.id)}" class="${activeTraceTicket && activeTraceTicket.id === t.id ? 'bg-indigo-50/70 dark:bg-indigo-950/30' : ''} hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition">
+          <td class="py-3 px-4 font-mono font-semibold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">${escapeHtml(t.id)}</td>
+          <td class="py-3 px-4 text-slate-800 dark:text-slate-200">${escapeHtml(t.rawText)}</td>
+          <td class="py-3 px-4 font-mono text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t.stems.slice(0, 6).join(", "))}${t.stems.length > 6 ? "…" : ""}</td>
+          <td class="py-3 px-4 font-mono font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">${t.category}</td>
+          <td class="py-3 px-4 font-semibold whitespace-nowrap">${(t.confidence * 100).toFixed(1)}%</td>
+          <td class="py-3 px-4 whitespace-nowrap">${getPriorityBadge(t.priority)}</td>
+          <td class="py-3 px-4 whitespace-nowrap">${getStatusBadge(t.status)}</td>
+          <td class="py-3 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">${t.assignedQueue}</td>
+        </tr>
+      `).join("");
+
+      paginationBar.classList.remove("hidden");
+      document.getElementById("paginationInfo").textContent =
+        `Showing ${startIdx + 1}–${startIdx + pageItems.length} of ${filtered.length.toLocaleString()}`;
+      document.getElementById("pageIndicator").textContent = `${currentPage} / ${totalPages}`;
+      document.getElementById("prevPageBtn").disabled = currentPage <= 1;
+      document.getElementById("nextPageBtn").disabled = currentPage >= totalPages;
+    }
+
+    // Delegated row click handler so clicking any row reliably updates the trace panel
+    document.getElementById("ticketTableBody").addEventListener("click", (event) => {
+      const row = event.target.closest("tr[data-id]");
+      if (!row) return;
+      const found = tickets.find(x => x.id === row.dataset.id);
+      if (!found) return;
+      activeTraceTicket = found;
+      renderTrace();
+      renderTable();
+      document.getElementById("pipelineTracePanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      showToast(`Inspecting ${found.id} in live pipeline trace`);
+    });
+
+    function renderAll() {
+      renderKPIs();
+      renderTrace();
+      renderTable();
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toastMessage").textContent = message;
+      toast.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.add("hidden"), 2600);
+    }
+
+    // =========================================================================
+    // 5. EVENT LISTENERS
+    // =========================================================================
+
+    const themeToggleEl = document.getElementById("themeToggle");
+    if (themeToggleEl) {
+      themeToggleEl.addEventListener("click", () => {
+        document.documentElement.classList.toggle("dark");
+      });
+    }
+
+    // Mode tab switching
+    document.querySelectorAll(".ingest-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        const mode = tab.dataset.mode;
+        document.querySelectorAll(".ingest-tab").forEach(t => {
+          const active = t.dataset.mode === mode;
+          t.className = active
+            ? "ingest-tab py-1.5 px-2 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition"
+            : "ingest-tab py-1.5 px-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition";
+        });
+        document.getElementById("modeSingle").classList.toggle("hidden", mode !== "single");
+        document.getElementById("modeBulk").classList.toggle("hidden", mode !== "bulk");
+        document.getElementById("modeFile").classList.toggle("hidden", mode !== "file");
+      });
+    });
+
+    document.getElementById("thresholdSlider").addEventListener("input", (e) => {
+      threshold = parseFloat(e.target.value);
+      document.getElementById("thresholdValue").textContent = `${threshold.toFixed(2)} (${Math.round(threshold * 100)}%)`;
+      reapplyThreshold();
+    });
+
+    document.getElementById("classifyBtn").addEventListener("click", () => {
+      const inputEl = document.getElementById("ticketInput");
+      const raw = inputEl.value.trim();
+      if (!raw) {
+        showToast("Please enter a support ticket message first.");
+        inputEl.focus();
+        return;
+      }
+      const newTicket = runClassificationPipeline(`TCK-${ticketCounter++}`, raw, threshold);
+      tickets.unshift(newTicket);
+      activeTraceTicket = newTicket;
+      inputEl.value = "";
+      currentPage = 1;
+      renderAll();
+      showToast(`${newTicket.id} classified as ${newTicket.category} → ${newTicket.assignedQueue}`);
+    });
+
+    // Bulk paste live line counter & classification
+    const bulkInputEl = document.getElementById("bulkInput");
+    function updateBulkCounter() {
+      const lines = bulkInputEl.value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      document.getElementById("bulkLineCount").textContent = `${lines.length.toLocaleString()} lines`;
+    }
+    bulkInputEl.addEventListener("input", updateBulkCounter);
+
+    document.getElementById("clearBulkBtn").addEventListener("click", () => {
+      bulkInputEl.value = "";
+      updateBulkCounter();
+    });
+
+    document.getElementById("classifyBulkBtn").addEventListener("click", async () => {
+      const lines = bulkInputEl.value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) {
+        showToast("Paste at least one ticket line to classify.");
+        return;
+      }
+      await classifyBatchInChunks(lines, "pasted tickets");
+    });
+
+    // Drag-and-drop & file upload (CSV / TSV / JSON / JSONL)
+    const dropZone = document.getElementById("dropZone");
+    const fileInput = document.getElementById("fileInput");
+
+    dropZone.addEventListener("click", () => fileInput.click());
+    dropZone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("border-indigo-500");
+    });
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("border-indigo-500");
+    });
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("border-indigo-500");
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleFileSelection(file);
+    });
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleFileSelection(file);
+    });
+
+    function handleFileSelection(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const { columns, records } = parseUploadedFileContent(file.name, String(reader.result || ""));
+          if (!records.length) {
+            showToast("No ticket records found in the uploaded file.");
+            return;
+          }
+          pendingFileRecords = records;
+          const colList = columns.length ? columns : ["ticket_text"];
+
+          const fillSelect = (id, allowNone, detected) => {
+            const sel = document.getElementById(id);
+            sel.innerHTML = (allowNone ? `<option value="">(None)</option>` : "") +
+              colList.map(c => `<option value="${escapeHtml(c)}" ${c === detected ? "selected" : ""}>${escapeHtml(c)}</option>`).join("");
+          };
+
+          fillSelect("colTextSelect", false, detectColumn(colList, ["ticket_text", "text", "message", "description", "subject", "body", "query"]));
+          fillSelect("colPrioritySelect", true, detectColumn(colList, ["priority", "severity", "urgency"]));
+          fillSelect("colCategorySelect", true, detectColumn(colList, ["category", "type", "topic", "queue"]));
+
+          document.getElementById("parsedFileMeta").textContent = `${file.name} (${records.length.toLocaleString()} rows)`;
+          document.getElementById("columnMapper").classList.remove("hidden");
+          showToast(`Loaded ${records.length.toLocaleString()} rows from ${file.name}`);
+        } catch (err) {
+          showToast(`Failed to parse file: ${err.message || "invalid format"}`);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    document.getElementById("processFileBtn").addEventListener("click", async () => {
+      const textCol = document.getElementById("colTextSelect").value;
+      const priCol = document.getElementById("colPrioritySelect").value;
+      const catCol = document.getElementById("colCategorySelect").value;
+
+      const items = pendingFileRecords
+        .map(r => ({
+          text: String(r[textCol] ?? "").trim(),
+          priority: priCol ? r[priCol] : "",
+          category: catCol ? r[catCol] : ""
+        }))
+        .filter(item => item.text.length > 0);
+
+      if (!items.length) {
+        showToast("Selected column contains no non-empty ticket text.");
+        return;
+      }
+      await classifyBatchInChunks(items, "file batch");
+    });
+
+    // Filters & Pagination
+    document.getElementById("statusFilter").addEventListener("change", () => { currentPage = 1; renderTable(); });
+    document.getElementById("categoryFilter").addEventListener("change", () => { currentPage = 1; renderTable(); });
+    document.getElementById("pageSizeSelect").addEventListener("change", (e) => {
+      pageSize = parseInt(e.target.value, 10) || 50;
+      currentPage = 1;
+      renderTable();
+    });
+    document.getElementById("prevPageBtn").addEventListener("click", () => {
+      if (currentPage > 1) { currentPage--; renderTable(); }
+    });
+    document.getElementById("nextPageBtn").addEventListener("click", () => {
+      currentPage++; renderTable();
+    });
+
+    // Clear All (returns queue & KPIs to 0 with no seeded data)
+    document.getElementById("clearAllBtn").addEventListener("click", () => {
+      tickets = [];
+      activeTraceTicket = null;
+      ticketCounter = 1001;
+      currentPage = 1;
+      document.getElementById("statusFilter").value = "all";
+      document.getElementById("categoryFilter").value = "all";
+      renderAll();
+      showToast("Cleared all tickets. Queue reset to 0.");
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      if (!tickets.length) {
+        showToast("No tickets available to export.");
+        return;
+      }
+      const headers = ["ID", "Raw Text", "Processed Tokens", "Category", "Confidence %", "Priority", "Status", "Assigned Queue"];
+      const rows = tickets.map(t => [
+        t.id,
+        `"${t.rawText.replace(/"/g, '""')}"`,
+        `"${t.stems.join(" ")}"`,
+        t.category,
+        (t.confidence * 100).toFixed(1),
+        t.priority,
+        t.status,
+        t.assignedQueue
+      ].join(","));
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `classified_tickets_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${tickets.length.toLocaleString()} tickets to CSV.`);
+    });
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      const msgEl = document.getElementById("toastMessage");
+      if (!toast || !msgEl) return;
+      msgEl.textContent = message;
+      toast.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.add("hidden"), 2600);
+    }
+
+    // Initialize dashboard with ZERO pre-loaded tickets
+    window.addEventListener("DOMContentLoaded", () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
